@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pawon Lurik - Sistem Pemesanan & Pembayaran</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;600&display=swap');
+
+        :root {
+            --color-lurik-dark: #3e2723;
+            --color-accent: #8d6e63;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f5f2;
+            background-image: linear-gradient(90deg, 
+                rgba(62, 39, 35, 0.03) 50%, 
+                transparent 50%);
+            background-size: 15px 100%;
+        }
+
+        .font-jawa { font-family: 'Playfair Display', serif; }
+
+        .menu-card {
+            border-left: 5px solid var(--color-lurik-dark);
+            transition: all 0.3s ease;
+        }
+
+        .btn-lurik {
+            background-color: var(--color-lurik-dark);
+            color: white;
+        }
+
+        .btn-lurik:hover { background-color: var(--color-accent); }
+
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 50;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(6px);
+        }
+
+        .modal.active { display: flex; }
+
+        .qr-box {
+            width: 180px;
+            height: 180px;
+            background: white;
+            padding: 10px;
+            border: 2px solid #333;
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 2px;
+        }
+
+        .qr-pixel { background: #333; }
+
+        .status-badge {
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="pb-28">
+
+    <!-- Header -->
+    <header class="bg-[#3e2723] text-white p-6 shadow-xl sticky top-0 z-40">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl font-jawa">Pawon Lurik</h1>
+                <p class="text-xs italic opacity-75">Tradisi Jawi ing Saben Dhaharan</p>
+            </div>
+            <div class="bg-white/10 p-2 rounded-lg border border-white/20">
+                <label class="block text-[10px] uppercase font-bold text-center">Meja</label>
+                <input type="number" id="tableNumber" value="1" min="1" 
+                       class="bg-transparent text-xl font-bold w-12 text-center outline-none">
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto p-4 space-y-10">
+        <div id="menuCategories">
+            <section class="mb-6">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <span class="w-8 h-1 bg-[#3e2723]"></span> Sego (Nasi)
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="cat-nasi"></div>
+            </section>
+
+            <section class="mb-6">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <span class="w-8 h-1 bg-[#3e2723]"></span> Lauk Pauk
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="cat-lauk"></div>
+            </section>
+
+            <section class="mb-6">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <span class="w-8 h-1 bg-[#3e2723]"></span> Omben (Minuman)
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="cat-minuman"></div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Bottom Bar -->
+    <div class="fixed bottom-0 left-0 right-0 bg-white border-t-4 border-[#3e2723] p-5 shadow-2xl z-40">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div>
+                <p class="text-xs text-gray-400 font-bold uppercase tracking-widest">Total Pesanan</p>
+                <p class="text-2xl font-black text-[#3e2723]" id="totalLabel">Rp 0</p>
+            </div>
+            <button onclick="openCheckout()" class="btn-lurik px-10 py-3 rounded-full font-bold shadow-lg active:scale-95 transition-all">
+                Pesan & Bayar
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Checkout -->
+    <div id="checkoutModal" class="modal">
+        <div class="bg-white rounded-2xl w-full max-w-md mx-4 overflow-hidden shadow-2xl border border-gray-100">
+            <div id="modalHeader" class="p-6 bg-[#f8f5f2] border-b border-gray-100 text-center">
+                <h2 class="text-2xl font-jawa text-[#3e2723]">Detail Pembayaran</h2>
+                <p class="text-sm text-gray-500 mt-1">Meja <span id="confirmTable"></span></p>
+            </div>
+            
+            <div class="p-6">
+                <!-- Order Summary -->
+                <div id="orderContent" class="space-y-3 mb-6 max-h-48 overflow-y-auto pr-2"></div>
+
+                <!-- Payment Selection -->
+                <div id="paymentSelection" class="grid grid-cols-2 gap-4 mb-6">
+                    <button onclick="selectMethod('cash')" id="m-cash" class="p-4 border-2 rounded-xl flex flex-col items-center gap-2 hover:bg-gray-50 transition-all">
+                        <span class="text-3xl">💵</span>
+                        <span class="text-xs font-bold uppercase">Tunai</span>
+                    </button>
+                    <button onclick="selectMethod('qr')" id="m-qr" class="p-4 border-2 rounded-xl flex flex-col items-center gap-2 hover:bg-gray-50 transition-all">
+                        <span class="text-3xl">📱</span>
+                        <span class="text-xs font-bold uppercase">QRIS</span>
+                    </button>
+                </div>
+
+                <!-- QR Area -->
+                <div id="qrArea" class="hidden flex flex-col items-center py-6 bg-gray-50 rounded-2xl mb-6">
+                    <div id="qrCodeDisplay">
+                        <div class="qr-box mb-4 shadow-sm">
+                            <script>
+                                for(let i=0; i<100; i++) {
+                                    const fill = Math.random() > 0.5 ? 'qr-pixel' : '';
+                                    document.write(`<div class="w-full h-full ${fill}"></div>`);
+                                }
+                            </script>
+                        </div>
+                    </div>
+                    <p id="qrInstruction" class="text-[10px] text-gray-400 font-bold uppercase tracking-widest text-center">Pindai QR Untuk Membayar</p>
+                    
+                    <!-- Lunas Status -->
+                    <div id="successState" class="hidden text-center status-badge w-full px-4">
+                        <div class="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center text-white text-3xl mx-auto mb-3 shadow-lg">✓</div>
+                        <p class="text-green-600 font-bold text-xl uppercase tracking-wider">Pembayaran Selesai</p>
+                        <p class="text-sm text-gray-500 mb-6 italic">Matur Nuwun! Pesanan panjenengan segera diproses.</p>
+                        
+                        <button onclick="orderAgain()" class="btn-lurik w-full py-4 rounded-xl font-bold flex items-center justify-center gap-2 shadow-md active:scale-95 transition-transform">
+                            <span>🍴</span> Ingin Pesan Lagi?
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Cash Area -->
+                <div id="cashArea" class="hidden p-5 bg-amber-50 rounded-2xl mb-6 border border-amber-100 text-center">
+                    <p class="text-amber-800 text-sm mb-4">
+                        Pesanan dicatat. Mohon selesaikan pembayaran di kasir.
+                    </p>
+                    <button onclick="orderAgain()" class="btn-lurik w-full py-3 rounded-xl font-bold shadow-md">
+                         Ingin Pesan Lagi?
+                    </button>
+                </div>
+
+                <!-- Buttons -->
+                <div class="flex gap-3" id="modalButtons">
+                    <button onclick="closeModal()" class="flex-1 py-3 text-gray-400 font-bold">Batal</button>
+                    <button onclick="startPayment()" id="mainActionBtn" class="flex-[2] py-3 btn-lurik rounded-xl font-bold opacity-50 pointer-events-none transition-all">
+                        Bayar Sekarang
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const menuData = [
+            { id: 1, name: "Nasi Putih", price: 6000, cat: "nasi", icon: "🍚" },
+            { id: 2, name: "Nasi Liwet", price: 14000, cat: "nasi", icon: "🥘" },
+            { id: 3, name: "Nasi Tiwul", price: 12000, cat: "nasi", icon: "🥣" },
+            { id: 4, name: "Mangut Lele", price: 24000, cat: "lauk", icon: "🐟" },
+            { id: 5, name: "Empal Gentong", price: 28000, cat: "lauk", icon: "🍲" },
+            { id: 6, name: "Ayam Goreng Kalasan", price: 26000, cat: "lauk", icon: "🍗" },
+            { id: 7, name: "Sate Kere", price: 18000, cat: "lauk", icon: "🍢" },
+            { id: 8, name: "Wedang Jahe", price: 10000, cat: "minuman", icon: "☕" },
+            { id: 9, name: "Es Dawet Ayu", price: 15000, cat: "minuman", icon: "🥤" },
+            { id: 10, name: "Beras Kencur", price: 9000, cat: "minuman", icon: "🍵" }
+        ];
+
+        let cart = {};
+        let activeMethod = null;
+
+        function loadMenu() {
+            menuData.forEach(item => {
+                const target = document.getElementById(`cat-${item.cat}`);
+                const div = document.createElement('div');
+                div.className = "menu-card bg-white p-4 rounded-xl shadow-sm flex justify-between items-center";
+                div.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <span class="text-4xl">${item.icon}</span>
+                        <div>
+                            <h3 class="font-bold text-[#3e2723]">${item.name}</h3>
+                            <p class="text-sm font-medium text-gray-400">Rp ${item.price.toLocaleString()}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button onclick="updateQty(${item.id}, -1)" class="w-8 h-8 rounded-full border border-gray-200 flex items-center justify-center font-bold text-gray-400">-</button>
+                        <span id="qty-${item.id}" class="w-4 text-center font-bold">0</span>
+                        <button onclick="updateQty(${item.id}, 1)" class="w-8 h-8 rounded-full btn-lurik flex items-center justify-center font-bold shadow-sm">+</button>
+                    </div>
+                `;
+                target.appendChild(div);
+            });
+        }
+
+        function updateQty(id, delta) {
+            cart[id] = Math.max(0, (cart[id] || 0) + delta);
+            document.getElementById(`qty-${id}`).innerText = cart[id];
+            updateTotal();
+        }
+
+        function updateTotal() {
+            let total = 0;
+            Object.keys(cart).forEach(id => {
+                const item = menuData.find(m => m.id == id);
+                total += item.price * cart[id];
+            });
+            document.getElementById('totalLabel').innerText = `Rp ${total.toLocaleString()}`;
+        }
+
+        function openCheckout() {
+            if (document.getElementById('totalLabel').innerText === 'Rp 0') return;
+            
+            const list = document.getElementById('orderContent');
+            list.innerHTML = '';
+            Object.keys(cart).forEach(id => {
+                if (cart[id] > 0) {
+                    const item = menuData.find(m => m.id == id);
+                    list.innerHTML += `
+                        <div class="flex justify-between items-center text-sm border-b border-gray-50 pb-2">
+                            <span>${item.name} <b class="text-[#3e2723]">x${cart[id]}</b></span>
+                            <span class="font-bold">Rp ${(item.price * cart[id]).toLocaleString()}</span>
+                        </div>
+                    `;
+                }
+            });
+
+            document.getElementById('confirmTable').innerText = document.getElementById('tableNumber').value;
+            document.getElementById('checkoutModal').classList.add('active');
+        }
+
+        function selectMethod(method) {
+            activeMethod = method;
+            document.getElementById('m-cash').className = "p-4 border-2 rounded-xl flex flex-col items-center gap-2 " + (method === 'cash' ? 'border-[#3e2723] bg-amber-50' : 'border-gray-100');
+            document.getElementById('m-qr').className = "p-4 border-2 rounded-xl flex flex-col items-center gap-2 " + (method === 'qr' ? 'border-[#3e2723] bg-amber-50' : 'border-gray-100');
+            
+            document.getElementById('qrArea').classList.toggle('hidden', method !== 'qr');
+            document.getElementById('cashArea').classList.toggle('hidden', method !== 'cash');
+            
+            const btn = document.getElementById('mainActionBtn');
+            btn.classList.remove('opacity-50', 'pointer-events-none');
+            btn.innerText = method === 'qr' ? 'Simulasi Bayar QR' : 'Selesaikan Pemesanan';
+        }
+
+        function startPayment() {
+            const btn = document.getElementById('mainActionBtn');
+            if (activeMethod === 'qr') {
+                btn.innerText = "Memverifikasi...";
+                btn.disabled = true;
+                
+                // Simulasi delay pembayaran
+                setTimeout(() => {
+                    document.getElementById('qrCodeDisplay').classList.add('hidden');
+                    document.getElementById('qrInstruction').classList.add('hidden');
+                    document.getElementById('paymentSelection').classList.add('hidden');
+                    document.getElementById('modalButtons').classList.add('hidden');
+                    document.getElementById('successState').classList.remove('hidden');
+                }, 1500);
+            } else {
+                // Untuk cash, tampilkan tombol "Ingin Pesan Lagi?" di area cash
+                document.getElementById('paymentSelection').classList.add('hidden');
+                document.getElementById('modalButtons').classList.add('hidden');
+                // Tombol "Ingin Pesan Lagi?" sudah ada di template cashArea
+            }
+        }
+
+        function orderAgain() {
+            // Reset Data Keranjang
+            cart = {};
+            activeMethod = null;
+            document.querySelectorAll('[id^="qty-"]').forEach(el => el.innerText = '0');
+            updateTotal();
+            
+            // Reset UI Modal ke kondisi awal
+            document.getElementById('checkoutModal').classList.remove('active');
+            document.getElementById('qrArea').classList.add('hidden');
+            document.getElementById('cashArea').classList.add('hidden');
+            document.getElementById('qrCodeDisplay').classList.remove('hidden');
+            document.getElementById('qrInstruction').classList.remove('hidden');
+            document.getElementById('paymentSelection').classList.remove('hidden');
+            document.getElementById('modalButtons').classList.remove('hidden');
+            document.getElementById('successState').classList.add('hidden');
+            
+            const btn = document.getElementById('mainActionBtn');
+            btn.innerText = "Bayar Sekarang";
+            btn.disabled = false;
+            btn.classList.add('opacity-50', 'pointer-events-none');
+
+            // Reset tombol-tombol metode pembayaran
+            document.getElementById('m-cash').className = "p-4 border-2 rounded-xl flex flex-col items-center gap-2 border-gray-100";
+            document.getElementById('m-qr').className = "p-4 border-2 rounded-xl flex flex-col items-center gap-2 border-gray-100";
+        }
+
+        function closeModal() {
+            // Cegah tutup modal jika sedang dalam status sukses bayar (harus lewat tombol pesan lagi)
+            if (!document.getElementById('successState').classList.contains('hidden')) return;
+            document.getElementById('checkoutModal').classList.remove('active');
+        }
+
+        window.onload = loadMenu;
+    </script>
+</body>
+</html>
